@@ -73,6 +73,16 @@ jobs:
               -var-file="$abs_file"
           done
 
+      - name: Capture Current Template
+        id: current_template
+        continue-on-error: true
+        run: |
+          TEMPLATE=$(terraform -chdir=proxmox/proxmox output -raw template_name)
+
+          echo "template=$TEMPLATE" >> $GITHUB_OUTPUT
+
+          echo "Current deployed template: $TEMPLATE"
+
       - name: Terraform Apply
         if: success()
         env:
