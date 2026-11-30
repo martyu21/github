@@ -194,11 +194,11 @@ jobs:
 
 
 
-      - name: Destroy DEV resources
-        if: steps.pool.outputs.vm_pool == 'dev-pool'
-        run: |
-          for file in user_repo/org/spoke/${{ matrix.spoke }}/*.tfvars; do
-            abs_file="$(realpath "$file")"
-            echo "Destroying using $abs_file..."
-            terraform -chdir=proxmox/proxmox destroy -auto-approve -var-file="$abs_file"
-          done
+      # - name: Destroy DEV resources
+      #   if: steps.pool.outputs.vm_pool == 'dev-pool'
+      #   run: |
+      #     for file in user_repo/org/spoke/${{ matrix.spoke }}/*.tfvars; do
+      #       abs_file="$(realpath "$file")"
+      #       echo "Destroying using $abs_file..."
+      #       terraform -chdir=proxmox/proxmox destroy -auto-approve -var-file="$abs_file"
+      #     done
