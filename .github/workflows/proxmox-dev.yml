@@ -178,7 +178,7 @@ jobs:
                 break
               fi
 
-              echo "Attempt $i/30 failed"
+              echo "Attempt $i/5 failed"
               sleep 10
 
             done
@@ -192,6 +192,22 @@ jobs:
 
           echo "✅ All health checks passed"
 
+      - name: Rollback Deployment
+        if: failure()
+        run: |
+          echo "Health check failed"
+          echo "Rolling back to template: ${{ steps.current_template.outputs.template }}"
+
+          for file in user_repo/org/spoke/${{ matrix.spoke }}/*.tfvars; do
+
+            abs_file="$(realpath "$file")"
+
+            terraform -chdir=proxmox/proxmox apply \
+              -auto-approve \
+              -var-file="$abs_file" \
+              -var="container_template_name=${{ steps.current_template.outputs.template }}"
+
+          done
 
 
       # - name: Destroy DEV resources
