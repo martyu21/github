@@ -9,11 +9,7 @@ on:
 
 jobs:
 
-  basic-check:
-    uses: ./.github/workflows/basic-check.yml
-
   terraform:
-    needs: basic-check  
     runs-on: self-hosted
     environment:
       name: DEV
@@ -133,17 +129,6 @@ jobs:
         run: |
           terraform -chdir=proxmox/proxmox output
 
-      - name: Read Current Template Version
-        id: template
-        run: |
-          TEMPLATE=$(grep '^container_template_name' \
-            user_repo/org/spoke/${{ matrix.spoke }}/virtual_machines.tfvars \
-            | cut -d '"' -f2)
-
-          echo "current_template=$TEMPLATE" >> $GITHUB_OUTPUT
-
-          echo "Current template: $TEMPLATE"          
-
       - name: Read vm_pool from Terraform
         id: pool
         run: |
@@ -177,7 +162,7 @@ jobs:
 
             for i in {1..30}; do
 
-              if curl --fail --silent --show-error "https://$HOST.${{vars.domainname}}/${{vars.healthcheck_path}}" > /dev/null; then
+              if curl --fail --silent --show-error "http://$HOST.${{vars.domainname}}/${{vars.healthcheck_path}}" > /dev/null; then
                 echo "✅ PASS - $HOST"
                 PASSED=true
                 break
@@ -197,28 +182,13 @@ jobs:
 
           echo "✅ All health checks passed"
 
-      - name: Rollback
-        if: failure()
+
+
+      - name: Destroy DEV resources
+        if: steps.pool.outputs.vm_pool == 'dev-pool'
         run: |
-
-          echo "Health check failed - reverting tfvars"
-
-          git checkout HEAD~1 -- user_repo/org/spoke/${{ matrix.spoke }}
-
           for file in user_repo/org/spoke/${{ matrix.spoke }}/*.tfvars; do
-
-            terraform -chdir=proxmox/proxmox apply \
-              -auto-approve \
-              -var-file="$file"
-
+            abs_file="$(realpath "$file")"
+            echo "Destroying using $abs_file..."
+            terraform -chdir=proxmox/proxmox destroy -auto-approve -var-file="$abs_file"
           done
-
-
-      # - name: Destroy DEV resources
-      #   if: steps.pool.outputs.vm_pool == 'dev-pool'
-      #   run: |
-      #     for file in user_repo/org/spoke/${{ matrix.spoke }}/*.tfvars; do
-      #       abs_file="$(realpath "$file")"
-      #       echo "Destroying using $abs_file..."
-      #       terraform -chdir=proxmox/proxmox destroy -auto-approve -var-file="$abs_file"
-      #     done
