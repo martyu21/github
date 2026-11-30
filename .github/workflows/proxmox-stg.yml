@@ -69,6 +69,58 @@ jobs:
               -var-file="$abs_file"
           done
 
+      - name: Terraform Apply
+        if: success()
+        env:
+          TF_LOG: DEBUG
+          TF_LOG_PATH: terraform-debug.log
+        run: |
+          for file in user_repo/org/spoke/${{ matrix.spoke }}/*.tfvars; do
+            planfile="$(basename "$file" .tfvars).tfplan"
+
+            echo "Applying $planfile..."
+            terraform -chdir=proxmox/proxmox apply \
+              -auto-approve \
+              "$planfile"
+          done
+
+      - name: Read container IDs
+        id: container_ids
+        run: |
+          ids=$(terraform -chdir=proxmox/proxmox output -raw container_ids_csv)
+          echo "ids=$ids" >> $GITHUB_OUTPUT
+
+      - name: Start Containers via API
+        run: |
+          AUTH=$(curl -sk \
+            --data-urlencode "username=${PM_USER}" \
+            --data-urlencode "password=${PM_PASSWORD}" \
+            https://${{ vars.host }}:8006/api2/json/access/ticket)
+
+          echo "Auth Response:"
+          echo "$AUTH"
+
+          TICKET=$(echo "$AUTH" | jq -r '.data.ticket')
+          CSRF=$(echo "$AUTH" | jq -r '.data.CSRFPreventionToken')
+
+          IFS=',' read -ra IDS <<< "${{ steps.container_ids.outputs.ids }}"
+
+          for ID in "${IDS[@]}"; do
+
+            echo "Starting CT $ID"
+
+            RESPONSE=$(curl -sk \
+              -w "\nHTTP_STATUS:%{http_code}\n" \
+              -b "PVEAuthCookie=$TICKET" \
+              -H "CSRFPreventionToken: $CSRF" \
+              -X POST \
+              "https://${{ vars.host }}:8006/api2/json/nodes/westside/lxc/${ID}/status/start")
+
+            echo "$RESPONSE"
+
+          done
+
+
       - name: Show Terraform Outputs
         run: |
           terraform -chdir=proxmox/proxmox output
@@ -105,7 +157,7 @@ jobs:
 
             for i in {1..30}; do
 
-              if curl --fail --silent --show-error "http://$HOST.${{vars.domainname}}/${{vars.healthcheck_path}}" > /dev/null; then
+              if curl --fail --silent --show-error "http://$HOST.${{vars.domainname}}/${{vars.healthcheck_path}}" > /stg/null; then
                 echo "✅ PASS - $HOST"
                 PASSED=true
                 break
@@ -124,16 +176,3 @@ jobs:
           done
 
           echo "✅ All health checks passed"
-
-
-      - name: Terraform Apply
-        if: success()
-        run: |
-          for file in user_repo/org/spoke/${{ matrix.spoke }}/*.tfvars; do
-            planfile="$(basename "$file" .tfvars).tfplan"
-
-            echo "Applying $planfile..."
-            terraform -chdir=proxmox/proxmox apply \
-              -auto-approve \
-              "$planfile"
-          done
