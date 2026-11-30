@@ -133,6 +133,17 @@ jobs:
         run: |
           terraform -chdir=proxmox/proxmox output
 
+      - name: Read Current Template Version
+        id: template
+        run: |
+          TEMPLATE=$(grep '^container_template_name' \
+            user_repo/org/spoke/${{ matrix.spoke }}/virtual_machines.tfvars \
+            | cut -d '"' -f2)
+
+          echo "current_template=$TEMPLATE" >> $GITHUB_OUTPUT
+
+          echo "Current template: $TEMPLATE"          
+
       - name: Read vm_pool from Terraform
         id: pool
         run: |
