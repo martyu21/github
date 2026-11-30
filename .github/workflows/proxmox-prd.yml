@@ -27,7 +27,9 @@ jobs:
       VAULT_TOKEN: ${{ secrets.VAULT_TOKEN }}
       TF_VAR_vm_pool: "prd-pool"
       TF_VAR_container_pool: "prd-pool"
-      TF_VAR_environment: "prd"      
+      TF_VAR_environment: "prd"
+      PM_USER: ${{ secrets.PROXMOX_USER }}
+      PM_PASSWORD: ${{ secrets.PROXMOX_PASSWORD }}             
 
     steps:
 
