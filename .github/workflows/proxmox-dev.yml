@@ -165,7 +165,7 @@ jobs:
           for HOST in "${HOSTS[@]}"; do
 
             echo "================================"
-            echo "Checking http://$HOST.${{vars.domainname}}/${{vars.healthcheck_path}}"
+            echo "Checking https://$HOST.${{vars.domainname}}/${{vars.healthcheck_path}}"
             echo "================================"
 
             PASSED=false
