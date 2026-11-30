@@ -157,7 +157,7 @@ jobs:
 
             for i in {1..30}; do
 
-              if curl --fail --silent --show-error "http://$HOST.${{vars.domainname}}/${{vars.healthcheck_path}}" > /stg/null; then
+              if curl --fail --silent --show-error "http://$HOST.${{vars.domainname}}/${{vars.healthcheck_path}}" > /dev/null; then
                 echo "✅ PASS - $HOST"
                 PASSED=true
                 break
