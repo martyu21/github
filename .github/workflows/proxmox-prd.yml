@@ -71,6 +71,16 @@ jobs:
               -var-file="$abs_file"
           done
 
+      - name: Capture Current Template
+        id: current_template
+        continue-on-error: true
+        run: |
+          TEMPLATE=$(terraform -chdir=proxmox/proxmox output -raw template_name)
+
+          echo "template=$TEMPLATE" >> $GITHUB_OUTPUT
+
+          echo "Current deployed template: $TEMPLATE"
+
       - name: Terraform Apply
         if: success()
         env:
@@ -145,6 +155,7 @@ jobs:
           echo "hostnames = ${{ steps.hostnames.outputs.hostnames }}"
 
       - name: Health Check
+        id: healthcheck        
         if: success()
         run: |
           IFS=',' read -ra HOSTS <<< "${{ steps.hostnames.outputs.hostnames }}"
@@ -179,3 +190,19 @@ jobs:
 
           echo "✅ All health checks passed"
 
+      - name: Rollback Deployment
+        if: failure()
+        run: |
+          echo "Health check failed"
+          echo "Rolling back to template: ${{ steps.current_template.outputs.template }}"
+
+          for file in user_repo/org/spoke/${{ matrix.spoke }}/*.tfvars; do
+
+            abs_file="$(realpath "$file")"
+
+            terraform -chdir=proxmox/proxmox apply \
+              -auto-approve \
+              -var-file="$abs_file" \
+              -var="container_template_name=${{ steps.current_template.outputs.template }}"
+
+          done

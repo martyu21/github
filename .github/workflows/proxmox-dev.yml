@@ -192,29 +192,11 @@ jobs:
 
           echo "✅ All health checks passed"
 
-      - name: Rollback Deployment
-        if: failure()
+      - name: Destroy DEV resources
+        if: steps.pool.outputs.vm_pool == 'dev-pool'
         run: |
-          echo "Health check failed"
-          echo "Rolling back to template: ${{ steps.current_template.outputs.template }}"
-
           for file in user_repo/org/spoke/${{ matrix.spoke }}/*.tfvars; do
-
             abs_file="$(realpath "$file")"
-
-            terraform -chdir=proxmox/proxmox apply \
-              -auto-approve \
-              -var-file="$abs_file" \
-              -var="container_template_name=${{ steps.current_template.outputs.template }}"
-
+            echo "Destroying using $abs_file..."
+            terraform -chdir=proxmox/proxmox destroy -auto-approve -var-file="$abs_file"
           done
-
-
-      # - name: Destroy DEV resources
-      #   if: steps.pool.outputs.vm_pool == 'dev-pool'
-      #   run: |
-      #     for file in user_repo/org/spoke/${{ matrix.spoke }}/*.tfvars; do
-      #       abs_file="$(realpath "$file")"
-      #       echo "Destroying using $abs_file..."
-      #       terraform -chdir=proxmox/proxmox destroy -auto-approve -var-file="$abs_file"
-      #     done
